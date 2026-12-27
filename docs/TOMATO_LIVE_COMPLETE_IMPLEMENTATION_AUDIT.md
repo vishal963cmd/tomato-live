@@ -1,5 +1,46 @@
 # Tomato Live implementation audit
 
+## Moving rider workload update — 2026-12-27
+
+The isolated dispatch workload now generates a circular path for 100 moving riders with location updates every five seconds. `& .\scripts\test-isolated-database.ps1 -DispatchWorkloadOnly` passed 1 test, 0 failures/errors/skips against disposable PostgreSQL, Redis and RabbitMQ.
+
+| Scenario | Orders completed | Duration | Throughput | Dispatch p50/p95/p99 | Duplicate assignments | Capacity violations |
+|---|---:|---:|---:|---:|---:|---:|
+| A, 300 orders / 100 riders | 300 | 119.68 s | 2.51/s | 34.33 / 52.99 / 56.91 ms | 0 | 0 |
+| B, 200 orders / 100 moving riders | 200 | 19.96 s | 10.02/s | 38.45 / 64.95 / 76.15 ms | 0 | 0 |
+
+Evidence: `target/dispatch-workload-continuous-movement.log` and `target/dispatch-workload.json`. The harness seeds orders as READY in PostgreSQL and completes each immediately after assignment. It does not exercise HTTP order creation, payment, restaurant workflow or live SSE, and does not establish sustained daily capacity.
+
+## Local verification phase — 2026-12-27
+
+Current branch `main`, baseline `a43bf6b`. Existing working tree changes were preserved. The isolated integration suite was rerun against disposable PostgreSQL, Redis and RabbitMQ: **10 passed, 0 failed, 0 errors, 0 skipped** (`target/local-phase-core-integration.log`). The most recent source image build reports 66 selected business tests passed (`target/final-10pm-build.log`); its isolated production-profile startup applied V1–V14 and returned HTTP 200 for health, docs and OpenAPI (`target/final-10pm-integration.log`).
+
+| Acceptance requirement | Status | Evidence boundary |
+|---|---|---|
+| M1 | BLOCKED | Authenticated workflow and security verification not run. |
+| M2 | BLOCKED | Selected business tests passed; complete authenticated HTTP order lifecycle unverified. |
+| M3 | BLOCKED | Isolated location tests passed; five-second live HTTP workload unverified. |
+| M4 | BLOCKED | PostgreSQL/broker concurrency and prior queued-dispatch scenarios passed; full HTTP workflow/load unverified. |
+| M5 | BLOCKED | Live authenticated SSE not exercised. |
+| M6 | BLOCKED | Live signed webhook and replay acceptance not exercised. |
+| M7 | BLOCKED | Selected support tests passed; authenticated HTTP was not exercised. |
+| G1 | PASS | Isolated PostgreSQL race integration passed. |
+| G2 | BLOCKED | Full HTTP 200-order moving-rider scenario not run. |
+| Full Maven suite | BLOCKED | Not run because it includes security tests. Selected suite is not represented as full regression. |
+| Security | BLOCKED | Requires authorized qualified security testing/review. |
+| Sustained capacity | BLOCKED | 50,000 completed orders/day not measured. |
+| Deployment | BLOCKED | No external target or credentials supplied; no public URL. |
+
+**Release HOLD.**
+
+## 10 PM release execution — 2026-12-27
+
+Baseline `a43bf6b` on `main`. The cold offline source build passed 66 selected business tests, 0 failures/errors/skips, and produced `tomato-live:offline-verify-be4ec7e9994c40d0a9c1420d687ca502`. The isolated `-CoreBusinessOnly` run passed 10 tests. The exact image started with the production profile, applied 14 migrations and returned health UP/200 and docs/OpenAPI 200. Logs are `target/final-10pm-build.log` and `target/final-10pm-integration.log`.
+
+`compose.app.yml` now accepts `TOMATO_IMAGE`; Compose validation exited 0. OCI CLI was not on PATH and only local Docker contexts were observed. No Oracle VM target or public endpoint was supplied or verified. The runbook includes an app-only image handoff for an approved VM. No external rollout occurred.
+
+M1 and M6 security acceptance, full authenticated M2–M7 HTTP workflows, live SSE, both full HTTP load scenarios and sustained capacity remain unverified. G1 has prior PostgreSQL race-test evidence. G2 has a simulator and prior queued-dispatch workload evidence, without full HTTP acceptance. The full Maven suite and security tests were not run. **RELEASE HOLD.**
+
 ## Final release execution — 2026-12-27
 
 The cold source build was repeated with `& .\scripts\build-offline-image.ps1`. It passed 66 selected business tests, 0 failures, 0 errors and 0 skips, and produced `tomato-live:offline-verify-79a7e58134fe4227b4e558252de8b7da`. See `target/final-offline-build.log`. This is a selected suite, not full regression.

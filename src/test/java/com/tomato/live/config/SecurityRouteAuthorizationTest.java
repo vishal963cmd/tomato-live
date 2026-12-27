@@ -72,7 +72,19 @@ class SecurityRouteAuthorizationTest {
 
     @Test
     void currentUserRouteRemainsProtected() throws Exception {
-        mvc.perform(get("/api/auth/me")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void roleProtectedRoutesReturnForbiddenForWrongRole() throws Exception {
+        mvc.perform(
+                        get("/api/admin/metrics")
+                                .with(
+                                        org.springframework.security.test.web.servlet.request
+                                                .SecurityMockMvcRequestPostProcessors.user(
+                                                        "user-1")
+                                                .roles("CUSTOMER")))
+                .andExpect(status().isForbidden());
     }
 
     @Configuration

@@ -23,7 +23,7 @@ public class DispatchService {
                           and f.accepted_at is null and f.expires_at<=now())
                    or exists(select 1 from outbox_events e where e.aggregate_id=o.id
                              and e.event_type='ORDER_READY' and e.status='PUBLISHED'
-                             and e.published_at<=now()-interval '30 seconds'))
+                             and e.published_at<=now()-interval '5 seconds'))
             order by o.id
             """;
     private final JdbcTemplate jdbc;
@@ -57,51 +57,54 @@ public class DispatchService {
                         order);
         if (active != null && active > 0) return false;
         if (policy.batching || policy.surge) return offerWithPolicy(order);
-        var candidate =
-                jdbc
-                        .query(
-                                """
-                                select r.id from riders r
-                                join orders o on o.id=?
-                                join restaurants rs on rs.id=o.restaurant_id and rs.available=true
-                                where r.last_seen_at>now()-interval '60 seconds' and r.location is not null
-                                  and ST_DWithin(r.location,rs.location,10000)
-                                  and (select count(*) from rider_assignments a join orders assigned on assigned.id=a.order_id
-                                       where a.rider_id=r.id and assigned.status not in ('DELIVERED','CANCELLED')) < r.capacity
-                                  and (select count(*) from dispatch_offers f where f.rider_id=r.id
-                                       and f.accepted_at is null and f.expires_at>now())
-                                      + (select count(*) from rider_assignments a join orders assigned on assigned.id=a.order_id
-                                         where a.rider_id=r.id and assigned.status not in ('DELIVERED','CANCELLED')) < r.capacity
-                                  and not exists(select 1 from dispatch_offers x where x.order_id=o.id and x.rider_id=r.id)
-                                  and not exists(select 1 from rider_assignments a where a.order_id=o.id)
-                                order by ST_Distance(r.location,rs.location), r.id limit 1 for update of r skip locked
-                                """,
-                                (rs, row) -> UUID.fromString(rs.getString(1)),
-                                order)
-                        .stream()
-                        .findFirst();
-        if (candidate.isEmpty()) return false;
-        // A competing transaction may have committed between the selection snapshot and
-        // acquisition of the rider lock. Recheck capacity in a fresh statement.
-        Boolean hasCapacity =
-                jdbc.queryForObject(
-                """
-                select (select count(*) from rider_assignments a join orders o on o.id=a.order_id
-                        where a.rider_id=r.id and o.status not in ('DELIVERED','CANCELLED'))
-                     + (select count(*) from dispatch_offers f where f.rider_id=r.id
-                        and f.accepted_at is null and f.expires_at>now()) < r.capacity
-                from riders r where r.id=?
-                """, Boolean.class, candidate.get());
-        if (!Boolean.TRUE.equals(hasCapacity)) return false;
-        jdbc.update(
-                """
-                insert into dispatch_offers(id,order_id,rider_id,expires_at)
-                values(?,?,?,now()+interval '30 seconds')
-                """,
-                UUID.randomUUID(),
-                order,
-                candidate.get());
-        return true;
+        for (int attempt = 0; attempt < 5; attempt++) {
+            var candidate =
+                    jdbc
+                            .query(
+                                    """
+                                    select r.id from riders r
+                                    join orders o on o.id=?
+                                    join restaurants rs on rs.id=o.restaurant_id and rs.available=true
+                                    where r.last_seen_at>now()-interval '60 seconds' and r.location is not null
+                                      and ST_DWithin(r.location,rs.location,10000)
+                                      and (select count(*) from rider_assignments a join orders assigned on assigned.id=a.order_id
+                                           where a.rider_id=r.id and assigned.status not in ('DELIVERED','CANCELLED')) < r.capacity
+                                      and (select count(*) from dispatch_offers f where f.rider_id=r.id
+                                           and f.accepted_at is null and f.expires_at>now())
+                                          + (select count(*) from rider_assignments a join orders assigned on assigned.id=a.order_id
+                                             where a.rider_id=r.id and assigned.status not in ('DELIVERED','CANCELLED')) < r.capacity
+                                      and not exists(select 1 from dispatch_offers x where x.order_id=o.id and x.rider_id=r.id)
+                                      and not exists(select 1 from rider_assignments a where a.order_id=o.id)
+                                    order by ST_Distance(r.location,rs.location), r.id limit 1 for update of r skip locked
+                                    """,
+                                    (rs, row) -> UUID.fromString(rs.getString(1)),
+                                    order)
+                            .stream()
+                            .findFirst();
+            if (candidate.isEmpty()) return false;
+            // A competing transaction may have committed between the selection snapshot and
+            // acquisition of the rider lock. Recheck capacity in a fresh statement.
+            Boolean hasCapacity =
+                    jdbc.queryForObject(
+                    """
+                    select (select count(*) from rider_assignments a join orders o on o.id=a.order_id
+                            where a.rider_id=r.id and o.status not in ('DELIVERED','CANCELLED'))
+                         + (select count(*) from dispatch_offers f where f.rider_id=r.id
+                            and f.accepted_at is null and f.expires_at>now()) < r.capacity
+                    from riders r where r.id=?
+                    """, Boolean.class, candidate.get());
+            if (!Boolean.TRUE.equals(hasCapacity)) continue;
+            jdbc.update(
+                    """
+                    insert into dispatch_offers(id,order_id,rider_id,expires_at)
+                    values(?,?,?,now()+interval '30 seconds')
+                    """,
+                    UUID.randomUUID(),
+                    order,
+                    candidate.get());
+            return true;
+        }
+        return false;
     }
 
     private boolean offerWithPolicy(UUID order) {

@@ -26,8 +26,8 @@ class RedisRateLimiterTest {
 
         assertEquals(3, redis.executions);
         assertEquals(List.of("rate:login:client"), redis.lastKeys);
-        assertEquals(60L, redis.lastArguments[0]);
-        assertEquals(2, redis.lastArguments[1]);
+        assertEquals("60", redis.lastArguments[0]);
+        assertEquals("2", redis.lastArguments[1]);
         assertTrue(redis.scriptSource.contains("redis.call('INCR'"));
         assertTrue(redis.scriptSource.contains("redis.call('TTL'"));
         assertTrue(redis.scriptSource.contains("redis.call('EXPIRE'"));
@@ -71,7 +71,13 @@ class RedisRateLimiterTest {
             lastArguments = arguments.clone();
             scriptSource = script.getScriptAsString();
             if (returnNull) return null;
-            long limit = ((Number) arguments[1]).longValue();
+            for (Object arg : arguments) {
+                if (!(arg instanceof String)) {
+                    throw new ClassCastException(
+                            arg.getClass().getName() + " cannot be cast to java.lang.String");
+                }
+            }
+            long limit = Long.parseLong((String) arguments[1]);
             return (T) Long.valueOf(++counter <= limit ? 1 : 0);
         }
     }

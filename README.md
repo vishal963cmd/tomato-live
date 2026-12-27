@@ -4,6 +4,8 @@ Tomato Live is a Java 21 / Spring Boot 3.5.3 backend for one-city food ordering 
 
 ## Required behavior
 
+The isolated dispatch workload uses continuously moving synthetic riders with five-second location updates. Its measurements cover queued dispatch only because orders are seeded READY in PostgreSQL. They do not establish end-to-end HTTP or daily capacity.
+
 The latest cold offline source build passed 66 selected business tests and its image started with the production profile on disposable services. This verifies local startup only. See the [implementation audit](docs/TOMATO_LIVE_COMPLETE_IMPLEMENTATION_AUDIT.md) for remaining acceptance gaps and the [release runbook](docs/release-runbook.md) for deployment prerequisites. Release remains HOLD.
 
 ### Offline source image build

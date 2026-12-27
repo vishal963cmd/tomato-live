@@ -121,6 +121,11 @@ def main():
         now = datetime.datetime.now(datetime.timezone.utc).isoformat()
         def ping(pair):
             i, rider = pair
+            mono = time.monotonic()
+            with run.lock:
+                if mono - run.location_last.get(rider["id"], 0) < 2.05:
+                    return
+                run.location_last[rider["id"]] = mono
             post("rider.location.moving", f"/api/riders/{rider['id']}/location",
                  {"lat": 37.0 + (i % 10) * 0.0001, "lng": -122.0 + random.uniform(-0.0002, 0.0002),
                   "heading": 90, "speed": 3, "timestamp": now}, rider["token"])

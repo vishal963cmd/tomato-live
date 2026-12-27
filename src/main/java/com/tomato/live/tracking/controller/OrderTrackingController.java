@@ -13,6 +13,8 @@ import jakarta.annotation.PreDestroy;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
@@ -185,6 +187,7 @@ public class OrderTrackingController {
         }
     }
 
+    @EventListener(ContextClosedEvent.class)
     @PreDestroy
     public void closeActiveStreamsOnShutdown() {
         synchronized (lifecycle) {

@@ -31,6 +31,8 @@ class WebhookSignatureVerifierTest {
                                 sign(secret, ts, body),
                                 "{}".getBytes(StandardCharsets.UTF_8),
                                 300));
+        assertThrows(
+                IllegalArgumentException.class, () -> new WebhookSignatureVerifier("  "));
     }
 
     private String sign(String sec, String ts, String body) {

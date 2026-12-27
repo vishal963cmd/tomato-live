@@ -63,21 +63,28 @@ public class EvaluationActorService {
         }
         validate(riderCount, restaurantCount, customerCount, latitude, longitude, riderCapacity);
 
-        List<Actor> riders = createRiders(riderCount, latitude, longitude, riderCapacity);
-        List<Actor> restaurants = createRestaurants(restaurantCount, latitude, longitude);
-        List<Actor> customers = createCustomers(customerCount);
+        String placeholderHash =
+                (riderCount + restaurantCount + customerCount) > 0
+                        ? encoder.encode(UUID.randomUUID().toString())
+                        : "";
+        List<Actor> riders =
+                createRiders(riderCount, latitude, longitude, riderCapacity, placeholderHash);
+        List<Actor> restaurants =
+                createRestaurants(restaurantCount, latitude, longitude, placeholderHash);
+        List<Actor> customers = createCustomers(customerCount, placeholderHash);
         return new Actors(riders, restaurants, customers);
     }
 
-    private List<Actor> createRiders(int count, double latitude, double longitude, int capacity) {
+    private List<Actor> createRiders(
+            int count, double latitude, double longitude, int capacity, String passwordHash) {
         List<Actor> actors = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             UUID id = UUID.randomUUID();
-            users.save(
+            users.saveAndFlush(
                     new UserEntity(
                             id,
                             "rider-" + id + "@eval.invalid",
-                            encoder.encode(UUID.randomUUID().toString()),
+                            passwordHash,
                             Role.RIDER));
             double riderLongitude = clamp(longitude + i % 10 * RIDER_SPACING, -180d, 180d);
             double riderLatitude = clamp(latitude + i / 10 * RIDER_SPACING, -90d, 90d);
@@ -97,15 +104,16 @@ public class EvaluationActorService {
         return actors;
     }
 
-    private List<Actor> createRestaurants(int count, double latitude, double longitude) {
+    private List<Actor> createRestaurants(
+            int count, double latitude, double longitude, String passwordHash) {
         List<Actor> actors = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             UUID id = UUID.randomUUID();
-            users.save(
+            users.saveAndFlush(
                     new UserEntity(
                             id,
                             "restaurant-" + id + "@eval.invalid",
-                            encoder.encode(UUID.randomUUID().toString()),
+                            passwordHash,
                             Role.RESTAURANT));
             jdbc.update(
                     """
@@ -123,15 +131,15 @@ public class EvaluationActorService {
         return actors;
     }
 
-    private List<Actor> createCustomers(int count) {
+    private List<Actor> createCustomers(int count, String passwordHash) {
         List<Actor> actors = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             UUID id = UUID.randomUUID();
-            users.save(
+            users.saveAndFlush(
                     new UserEntity(
                             id,
                             "customer-" + id + "@eval.invalid",
-                            encoder.encode(UUID.randomUUID().toString()),
+                            passwordHash,
                             Role.CUSTOMER));
             jdbc.update("insert into customers(id) values(?)", id);
             actors.add(

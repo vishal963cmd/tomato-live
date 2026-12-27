@@ -97,7 +97,8 @@ class EvaluationActorServiceTest {
                 proxy(
                         UserRepository.class,
                         (method, args) -> {
-                            if (method.getName().equals("save")) {
+                            if (method.getName().equals("save")
+                                    || method.getName().equals("saveAndFlush")) {
                                 saves.incrementAndGet();
                                 return args[0];
                             }

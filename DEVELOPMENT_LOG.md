@@ -7,6 +7,28 @@
 - These checks do not establish live SSE delivery. Authenticated HTTP workflows, both load scenarios, live webhook verification and rate limiting remain blocked or unverified. No authentication or security code was changed. Release remains HOLD.
 # Development Log — Tomato Live
 
+## Moving rider dispatch workload — 2026-12-27
+
+- Changed `DispatchWorkloadPostgresIntegrationTest` from alternating two nearly identical coordinates to a deterministic circular movement path. The rider worker publishes 100 rider locations every five seconds through the real Redis/PostgreSQL location service.
+- `& .\scripts\test-isolated-database.ps1 -DispatchWorkloadOnly` passed 1 test, 0 failures/errors/skips against disposable PostgreSQL, Redis and RabbitMQ. Scenario A completed 300/300 in 119.68 s, 2.51/s, dispatch p50/p95/p99 34.33/52.99/56.91 ms. Scenario B completed 200/200 in 19.96 s, 10.02/s, p50/p95/p99 38.45/64.95/76.15 ms. Both observed zero duplicate assignments and zero capacity violations.
+- Output: `target/dispatch-workload-continuous-movement.log` and `target/dispatch-workload.json`. Orders were inserted directly in READY state and immediately delivered after assignment. This measures dispatch under moving-location load; it is not HTTP lifecycle or sustained daily-capacity evidence.
+
+## Local verification phase — 2026-12-27
+
+- Confirmed `main` at `a43bf6b`; preserved the pre-existing local modifications.
+- Reran `& .\scripts\test-isolated-database.ps1 -CoreBusinessOnly`: 10/10 passed with zero failures, errors or skips. Output: `target/local-phase-core-integration.log`.
+- The latest fresh source image evidence is `target/final-10pm-build.log` (66 selected business tests passed) and `target/final-10pm-integration.log` (production-profile isolated startup, 14 migrations, health/docs/OpenAPI HTTP 200).
+- Full Maven regression, authenticated HTTP/SSE, security checks, full HTTP loads, sustained capacity and external deployment remain unverified or blocked. Release HOLD.
+
+## 10 PM release execution — 2026-12-27
+
+- Git baseline was `a43bf6b` on `main`, with a clean working tree before the Compose and documentation changes.
+- `& .\scripts\build-offline-image.ps1` succeeded: 66 selected tests passed, 0 failures/errors/skips. Image `tomato-live:offline-verify-be4ec7e9994c40d0a9c1420d687ca502`; log `target/final-10pm-build.log`.
+- `& .\scripts\test-isolated-database.ps1 -CoreBusinessOnly` passed 10 tests, 0 failures/errors/skips. Log `target/final-10pm-integration.log`.
+- `-StartupOnly -ApplicationImage` on that image logged startup and 14 migrations, with health UP/200 and docs/OpenAPI 200.
+- Added the optional `TOMATO_IMAGE` Compose override and app-only handoff instructions. `docker compose -f docker-compose.yml -f compose.app.yml config --no-interpolate --quiet` exited 0.
+- OCI CLI was unavailable on PATH; Docker contexts were `default` and `desktop-linux`. No external VM target or public URL was supplied. No production rollout occurred. Full regression, authenticated HTTP/SSE, security testing, HTTP loads and sustained capacity remain unverified. Release HOLD.
+
 ## Final release execution — 2026-12-27
 
 - Rebuilt current source with `& .\scripts\build-offline-image.ps1`. Cold Docker build passed 66 selected business tests with 0 failures/errors/skips. Log: `target/final-offline-build.log`.

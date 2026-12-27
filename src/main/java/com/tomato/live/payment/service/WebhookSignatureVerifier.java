@@ -16,6 +16,9 @@ public class WebhookSignatureVerifier {
     private final byte[] secret;
 
     public WebhookSignatureVerifier(@Value("${app.webhook-secret}") String s) {
+        if (s == null || s.isBlank()) {
+            throw new IllegalArgumentException("Payment webhook secret must not be blank");
+        }
         secret = s.getBytes(StandardCharsets.UTF_8);
     }
 

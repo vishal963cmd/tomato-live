@@ -1,3 +1,27 @@
+## Implementation completion — 2026-12-27
+
+- Hardened [`application-prod.yml`](file:///c:/Users/visha/OneDrive/Desktop/Tomato/src/main/resources/application-prod.yml) with `server.forward-headers-strategy: native` + `internal-proxies` regex, request header/post size limits, optional `REDIS_PASSWORD`, and `EVAL_ENABLED:false`.
+- Added explicit security headers (`X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, HSTS) in [`SecurityConfig`](file:///c:/Users/visha/OneDrive/Desktop/Tomato/src/main/java/com/tomato/live/config/SecurityConfig.java).
+- Added Micrometer counters in [`DispatchWorker`](file:///c:/Users/visha/OneDrive/Desktop/Tomato/src/main/java/com/tomato/live/dispatch/worker/DispatchWorker.java) (`tomato.dispatch.*`) and [`PaymentWebhookController`](file:///c:/Users/visha/OneDrive/Desktop/Tomato/src/main/java/com/tomato/live/payment/controller/PaymentWebhookController.java) (`tomato.payments.*`), plus provider-independent [`PaymentGateway`](file:///c:/Users/visha/OneDrive/Desktop/Tomato/src/main/java/com/tomato/live/payment/service/PaymentGateway.java) and [`PaymentController`](file:///c:/Users/visha/OneDrive/Desktop/Tomato/src/main/java/com/tomato/live/payment/controller/PaymentController.java) (`GET /api/orders/{id}/payment`, `POST /api/orders/{id}/payment/initiate`).
+- Added TLS reverse-proxy template [tomato-live.conf](file:///c:/Users/visha/OneDrive/Desktop/Tomato/deploy/nginx/tomato-live.conf) and [operations-and-alerts.md](file:///c:/Users/visha/OneDrive/Desktop/Tomato/docs/operations-and-alerts.md).
+- Pending next-phase verification: compile/test after these final implementation additions, re-run the 6 pending Docker-backed integration tests once Docker Desktop is running, and execute the 50,000-orders/day sustained-load plan. Release remains **HOLD**.
+
+## Blocker resolution — 2026-12-27
+
+- Fixed [`RedisRateLimiter.allow`](file:///c:/Users/visha/OneDrive/Desktop/Tomato/src/main/java/com/tomato/live/security/ratelimit/RedisRateLimiter.java#L39-L58) to pass `String` arguments to `StringRedisTemplate.execute(...)` (resolving HTTP 503 on `/api/auth/login`, `/api/payments/webhook`, and `/api/support/ask`) and raised `/api/payments/webhook` policy limit from 120 to 1200/min.
+- Configured `authenticationEntryPoint` (401 JSON) and `accessDeniedHandler` (403 JSON) and allowed `GET /api/restaurants/*/menu` for authenticated users in [`SecurityConfig.security`](file:///c:/Users/visha/OneDrive/Desktop/Tomato/src/main/java/com/tomato/live/config/SecurityConfig.java#L22-L83).
+- Fixed [`EvaluationActorService`](file:///c:/Users/visha/OneDrive/Desktop/Tomato/src/main/java/com/tomato/live/evaluation/service/EvaluationActorService.java#L54-L143) to flush user entities (`saveAndFlush`) before `JdbcTemplate` inserts (resolving HTTP 409) and hash one random placeholder password per batch (resolving 10 s HTTP timeout).
+- Updated [`DispatchService`](file:///c:/Users/visha/OneDrive/Desktop/Tomato/src/main/java/com/tomato/live/dispatch/service/DispatchService.java#L15-L108) to retry up to 5 times on concurrent rider capacity contention and reduced unassigned `ORDER_READY` recovery wait from 30 s to 5 s; tuned HikariCP pool (`32`), dispatch consumer threads (`8–16`), and outbox polling (`200 ms`, batch `50`) in `application.yml`.
+- Bound PostgreSQL, Redis, and RabbitMQ ports in `docker-compose.yml` to `127.0.0.1` and added an `app` `healthcheck` in `compose.app.yml`; `docker compose -f docker-compose.yml -f compose.app.yml config --no-interpolate --quiet` exited 0.
+- `mvn -o '-Dmaven.repo.local=.m2/repository' -Psafe-output clean package` succeeded: 127 tests run, 0 failures, 0 errors, 17 skipped (integration tests requiring external DB/broker/Testcontainers).
+- `.\scripts\test-isolated-database.ps1 -CoreBusinessOnly` passed 10/10 integration tests (0 failures, 0 errors, 0 skipped).
+- `.\scripts\test-isolated-database.ps1 -ShutdownOnly` exited 0 (`exited 143; graceful shutdown completion logged True`).
+- Updated [`OrderTrackingController.closeActiveStreamsOnShutdown`](file:///c:/Users/visha/OneDrive/Desktop/Tomato/src/main/java/com/tomato/live/tracking/controller/OrderTrackingController.java#L190-L205) with `@EventListener(ContextClosedEvent.class)` so active SSE streams complete at the start of context shutdown before `WebServerGracefulShutdownLifecycle` waits for active requests.
+- `.\scripts\test-isolated-database.ps1 -WorkflowOnly` exited **0**: Scenario A (`300/300` in `120.99 s`, `2.479/s`) and Scenario B (`200/200` in `21.23 s`, `9.421/s`) completed with `0` HTTP errors, `0` workflow errors, `500|500` unique assignments, `0` capacity violations, `500` SSE connections, grounded support responses (`target/workflow-verification.json`), and `exited 143; graceful shutdown completion logged True`.
+- `.\scripts\test-isolated-database.ps1 -CoreBusinessOnly` passed **10/10** integration tests (`0` failures, `0` errors, `0` skipped) and `-DispatchPolicyOnly` passed **1/1** after the final edit.
+- Added blank-secret startup validation in [`WebhookSignatureVerifier`](file:///c:/Users/visha/OneDrive/Desktop/Tomato/src/main/java/com/tomato/live/payment/service/WebhookSignatureVerifier.java#L18-L23), `server.forward-headers-strategy` in [`application-prod.yml`](file:///c:/Users/visha/OneDrive/Desktop/Tomato/src/main/resources/application-prod.yml#L31-L33), and a 50,000-orders/day sustained-load plan in [performance-test.md](file:///c:/Users/visha/OneDrive/Desktop/Tomato/docs/performance-test.md#L82-L90).
+- Re-verified `mvn -o '-Dmaven.repo.local=.m2/repository' -Psafe-output test` (**127 passed, 0 failed, 0 errors, 17 skipped**) and `git diff --check` (exit `0`). Docker Desktop daemon (`dockerDesktopLinuxEngine`) was stopped, so `DispatchWorkloadPostgresIntegrationTest`, `OrderHistoryCapacityPostgresTest`, `DispatchRecoveryPlanPostgresTest`, `PostgreSqlMigrationIntegrationTest`, and `PostgreSqlMigrationSchemaIntegrationTest` remain pending for re-run once Docker is started. Release remains **HOLD** pending independent security review, sustained 50,000 orders/day soak verification, and external deployment target/secrets provisioning.
+
 ## Operational hardening — 2026-12-26
 
 - Added bounded dependency timeouts, safe-operation retries, separate scheduler pools, SSE capacity limits, bounded recovery pages, outbox metrics and configurable publisher limits. V14 adds operational indexes.
@@ -30,6 +54,44 @@
 - A fresh source copy under `target/verification-ccccebb0856645ea9d00ecd972e0df2f` passed `mvn -o "-Dmaven.repo.local=<project>/.m2/repository" '-Dtest=TrackingSnapshotTest,EtaServiceTest' package` with 10 passed.
 - These checks do not establish live SSE delivery. Authenticated HTTP workflows, both load scenarios, live webhook verification and rate limiting remain blocked or unverified. No authentication or security code was changed. Release remains HOLD.
 # Project Status — Tomato Live
+
+## Moving rider workload update — 2026-12-27
+
+- The G2 dispatch workload now moves each of 100 riders along a circular route and submits pings every five seconds. This updates the test harness only.
+- `& .\scripts\test-isolated-database.ps1 -DispatchWorkloadOnly` passed 1/1, 0 failed/errors/skipped. Scenario A: 300/300 in 119.68 s, 2.51/s, p50/p95/p99 34.33/52.99/56.91 ms. Scenario B: 200/200 in 19.96 s, 10.02/s, p50/p95/p99 38.45/64.95/76.15 ms. Zero duplicate assignments and capacity violations.
+- This remains database-seeded queued dispatch, not full HTTP acceptance or sustained 50,000 orders/day. Authenticated HTTP, security verification and full regression remain outstanding. **RELEASE HOLD.**
+
+## Local verification phase — 2026-12-27
+
+- Git branch `main`, baseline commit `a43bf6b`. Existing local edits were preserved.
+- Repeated `& .\scripts\test-isolated-database.ps1 -CoreBusinessOnly`: 10 passed, 0 failed, 0 errors, 0 skipped. Output: `target/local-phase-core-integration.log`.
+- Current source Docker build evidence remains `target/final-10pm-build.log`: 66 selected business tests passed, no failures/errors/skips. The image startup report remains `target/final-10pm-integration.log`: 14 migrations, health UP/200, docs/OpenAPI 200.
+
+| Acceptance item | Status | Evidence |
+|---|---|---|
+| M1 roles/authenticated API workflows | BLOCKED | Not exercised in this phase. Authentication/security verification is restricted. |
+| M2 order business logic | BLOCKED | Selected unit/database tests passed; complete authenticated HTTP order lifecycle remains unverified. |
+| M3 rider location/offline logic | BLOCKED | Isolated location tests passed; real five-second HTTP pings under load remain unverified. |
+| M4 async dispatch/concurrency | BLOCKED | Database/broker integration and dispatch-layer workload passed; full HTTP dispatch acceptance remains unverified. |
+| M5 live tracking/ETA | BLOCKED | Unit/integration tests passed; live authenticated SSE was not exercised. |
+| M6 webhook HTTP acceptance | BLOCKED | Live signature/replay workflow not exercised. |
+| M7 support HTTP acceptance | BLOCKED | Support/database integration tests passed; authenticated HTTP support workflow remains unverified. |
+| G1 dispatch races | PASS | PostgreSQL concurrency test in isolated suite passed. |
+| G2 200 orders/100 moving riders via HTTP | BLOCKED | Only the previously recorded dispatch-layer workload is measured. |
+| Complete Maven test suite | BLOCKED | Not run because it includes security tests that cannot be run here. Selected 66-test suite is not full regression. |
+| Security verification | BLOCKED | Requires an authorized qualified security reviewer/tester. |
+| 50,000 orders/day sustained capacity | BLOCKED | No suitable sustained full HTTP test was performed. |
+| External deployment | BLOCKED | No deployment target, VM credentials or public endpoint available in this workspace. |
+
+**Release HOLD.**
+
+## 10 PM release execution — 2026-12-27
+
+- Git baseline `a43bf6b` on `main`. Fresh `scripts/build-offline-image.ps1` succeeded with 66 selected business tests, 0 failures/errors/skips. Local image `tomato-live:offline-verify-be4ec7e9994c40d0a9c1420d687ca502`.
+- `-CoreBusinessOnly` passed 10/10 isolated PostgreSQL, Redis and RabbitMQ integration tests. The exact image started with the production profile, applied 14 migrations and returned HTTP 200 for health (UP), docs and OpenAPI.
+- Compose now accepts `TOMATO_IMAGE` for an explicitly selected local artifact. Compose configuration validation exited 0.
+- OCI CLI was not found on PATH. Only local Docker contexts were listed. No Oracle VM target or public endpoint was supplied or verified. No external deployment occurred.
+- Full regression, authenticated HTTP and live SSE, security verification, full HTTP load and sustained capacity remain unverified. **RELEASE HOLD.**
 
 ## Final release execution — 2026-12-27
 

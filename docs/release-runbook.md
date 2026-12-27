@@ -1,6 +1,18 @@
 # Tomato Live release validation runbook
 
+## Local image and existing VM handoff
+
+`compose.app.yml` accepts `TOMATO_IMAGE` and defaults to `tomato-live:local`. On an approved VM, first transfer the verified image through the approved artifact channel and ensure it is available locally. Supply the existing deployment environment through the approved secret source. Confirm the database, Redis and RabbitMQ services are already healthy and their existing volumes are preserved.
+
+Set `TOMATO_IMAGE` to the loaded image tag, then validate the Compose configuration. For an approved app-only rollout, `docker compose -f docker-compose.yml -f compose.app.yml up -d --no-deps --no-build --pull never app` starts the selected local image without recreating dependencies. Check the configured application health endpoint after rollout. The public URL and hosting target must be supplied by the deployment owner. This procedure has not been executed on an Oracle VM.
+
 ## Validation checklist
+
+## Current local phase evidence
+
+On 2026-12-27, `scripts/test-isolated-database.ps1 -CoreBusinessOnly` passed 10 tests with zero failures, errors or skips. The latest cold source image selected build passed 66 business tests, and its isolated production-profile startup applied V1–V14 and returned HTTP 200 for health, `/docs` and `/v3/api-docs`. Logs: `target/local-phase-core-integration.log`, `target/final-10pm-build.log` and `target/final-10pm-integration.log`.
+
+Authenticated HTTP/SSE, full regression, security review, full HTTP load, sustained capacity and external deployment are still open. The selected business results do not close those criteria.
 
 1. Use a disposable application/database/broker environment and synthetic actors. Never point integration or load scripts at persistent user data.
 2. Provide service credentials through an approved process-scoped secret source. Do not write credential values to the repository, shell history, logs, or evidence.

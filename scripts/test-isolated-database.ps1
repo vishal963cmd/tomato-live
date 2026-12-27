@@ -28,16 +28,24 @@ try {
     if (!$BrokerOnly) {
     $ready = $false
     for ($i=0; $i -lt 90; $i++) {
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
         & docker exec $postgres pg_isready -U tomato_test -d tomato_test *> $null
-        if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = $prevEap
+        if ($code -eq 0) { $ready = $true; break }
         Start-Sleep -Seconds 1
     }
     if (!$ready) { throw 'PostGIS readiness timed out' }
     }
     $ready = $false
     for ($i=0; $i -lt 90; $i++) {
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
         & docker exec --user rabbitmq $rabbit rabbitmq-diagnostics -q ping *> $null
-        if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = $prevEap
+        if ($code -eq 0) { $ready = $true; break }
         Start-Sleep -Seconds 1
     }
     if (!$ready) { throw 'RabbitMQ readiness timed out' }

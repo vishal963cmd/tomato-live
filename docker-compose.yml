@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: tomato
       POSTGRES_PASSWORD: "${DATABASE_PASSWORD:?Set DATABASE_PASSWORD before starting Compose}"
     ports:
-      - "55432:5432"
+      - "127.0.0.1:55432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -18,7 +18,7 @@ services:
   redis:
     image: redis:7.4-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redisdata:/data
     healthcheck:
@@ -33,8 +33,8 @@ services:
       RABBITMQ_DEFAULT_USER: tomato
       RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD before starting Compose}"
     ports:
-      - "55672:5672"
-      - "15673:15672"
+      - "127.0.0.1:55672:5672"
+      - "127.0.0.1:15673:15672"
     volumes:
       - rabbitdata:/var/lib/rabbitmq
     healthcheck:

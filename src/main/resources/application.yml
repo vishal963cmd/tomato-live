@@ -8,8 +8,8 @@ spring:
     username: ${DATABASE_USERNAME:tomato}
     password: ${DATABASE_PASSWORD:tiger}
     hikari:
-      maximum-pool-size: ${DB_POOL_MAX:16}
-      minimum-idle: ${DB_POOL_MIN:2}
+      maximum-pool-size: ${DB_POOL_MAX:32}
+      minimum-idle: ${DB_POOL_MIN:4}
       connection-timeout: ${DB_CONNECTION_TIMEOUT_MS:3000}
       validation-timeout: ${DB_VALIDATION_TIMEOUT_MS:1000}
       data-source-properties:
@@ -77,17 +77,26 @@ app:
   webhook-tolerance-seconds: ${PAYMENT_WEBHOOK_TOLERANCE_SECONDS:300}
   dispatch:
     expiry-scan-ms: ${DISPATCH_EXPIRY_SCAN_MS:1000}
-    consumer-threads: ${DISPATCH_CONSUMER_THREADS:2}
-    consumer-max-threads: ${DISPATCH_CONSUMER_MAX_THREADS:4}
+    consumer-threads: ${DISPATCH_CONSUMER_THREADS:8}
+    consumer-max-threads: ${DISPATCH_CONSUMER_MAX_THREADS:16}
     recovery-page-size: ${DISPATCH_RECOVERY_PAGE_SIZE:100}
     batching-enabled: ${DISPATCH_BATCHING_ENABLED:false}
     surge-enabled: ${DISPATCH_SURGE_ENABLED:false}
     batch-destination-radius-meters: ${DISPATCH_BATCH_DESTINATION_RADIUS_METERS:1000}
     surge-radius-meters: ${DISPATCH_SURGE_RADIUS_METERS:2000}
   outbox:
-    poll-ms: ${OUTBOX_POLL_MS:500}
-    batch-size: ${OUTBOX_BATCH_SIZE:5}
+    poll-ms: ${OUTBOX_POLL_MS:200}
+    batch-size: ${OUTBOX_BATCH_SIZE:50}
     confirm-timeout-seconds: ${OUTBOX_CONFIRM_TIMEOUT_SECONDS:5}
   eta:
     average-speed-kmh: ${ETA_AVERAGE_SPEED_KMH:20}
     buffer-minutes: ${ETA_BUFFER_MINUTES:5}
+  phonepe:
+    enabled: ${PHONEPE_ENABLED:false}
+    client-id: ${PHONEPE_CLIENT_ID:}
+    client-secret: ${PHONEPE_CLIENT_SECRET:}
+    client-version: ${PHONEPE_CLIENT_VERSION:1}
+    environment: ${PHONEPE_ENVIRONMENT:SANDBOX}
+    redirect-url: ${PHONEPE_REDIRECT_URL:http://localhost:3000/payment/return}
+    callback-username: ${PHONEPE_CALLBACK_USERNAME:}
+    callback-password: ${PHONEPE_CALLBACK_PASSWORD:}

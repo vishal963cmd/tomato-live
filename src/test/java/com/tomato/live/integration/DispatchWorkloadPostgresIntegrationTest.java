@@ -184,8 +184,13 @@ class DispatchWorkloadPostgresIntegrationTest {
                     for (int tick = 0; !stop.get(); tick++) {
                         for (int i = 0; i < riders.size(); i++) {
                             UUID rider = riders.get(i);
-                            double lng = i * 0.00001 + (tick % 2) * 0.000002;
-                            tx.executeWithoutResult(status -> location.update(rider, 0, lng, 90, 3, Instant.now()));
+                            double angle = tick * 0.04 + i * 0.31;
+                            double centerLng = i * 0.00001;
+                            double lat = 0.00025 * Math.sin(angle);
+                            double lng = centerLng + 0.00025 * Math.cos(angle);
+                            double heading = Math.toDegrees(angle + Math.PI / 2) % 360;
+                            tx.executeWithoutResult(status -> location.update(
+                                    rider, lat, lng, heading, 1.36, Instant.now()));
                         }
                         Thread.sleep(5000);
                     }

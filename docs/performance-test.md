@@ -78,3 +78,12 @@ The paced profile is about one minute at 4 workers and 0.51 completed orders/s, 
 Further recorded profiles include a 298.685-second 4-worker run with 150 workflows and a 5-worker/50-workflow burst. Both completed without reported workflow errors; details, route latency percentiles, resource samples, queue counts, and the associated PostgreSQL outage exercise are in [the dated evidence record](evidence/load-sustained-2026-12-22.md). The burst's three Docker stats samples and the sustained profile's 93 samples are brief local observations, not a saturation curve. No overload-recovery test or multi-hour run has been executed.
 
 The isolated PostgreSQL outage harness is also available: `python scripts/load/check-database-outage.py --base-url http://localhost:8086 --fixtures target/load-outage-fixtures.json --database-container <exact-disposable-db-container> --report target/db-outage-report.json`. It stops only the named disposable database. Never point it at the ordinary Compose database.
+
+## 50,000 orders/day sustained-load test plan (unexecuted)
+
+- **Target rates**: `50,000 orders/day` = `0.58 orders/s` daily average; meal-peak `3x-5x` bursts require `1.74-2.90 orders/s` sustained over 1-4 hours alongside `100+` riders pinging every `5s` (`20+ location writes/s`) and active SSE subscribers.
+- **Reproducible command** (against a disposable `prod`-profile Compose stack with `EVAL_ENABLED=false` and `RETENTION_ENABLED=true`):
+  ```powershell
+  python scripts/simulate-load.py --base-url http://localhost:8086 --fixtures target/load-sustained-fixtures.json --workers 8 --iterations 7200 --workflow-interval-seconds 0.5 --report target/load-50k-peak-1h.json
+  ```
+- **Pass criteria**: `0%` 5xx errors, `0` workflow failures, `0` duplicate assignments or rider capacity violations, `tomato.dispatch.dead = 0`, bounded HikariCP pending connections (`0`), stable JVM heap/GC, and `outbox_events` / `rider_locations` retention keeping table growth flat. Do not claim 50,000 orders/day capacity until this sustained run completes.

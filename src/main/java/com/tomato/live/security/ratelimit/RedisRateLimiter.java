@@ -48,13 +48,18 @@ public class RedisRateLimiter {
         }
 
         long seconds = Math.max(1, window.toSeconds());
-        Long allowed = redis.execute(INCREMENT_AND_CHECK, List.of(key), seconds, limit);
+        Long allowed =
+                redis.execute(
+                        INCREMENT_AND_CHECK,
+                        List.of(key),
+                        String.valueOf(seconds),
+                        String.valueOf(limit));
         return Long.valueOf(1).equals(allowed);
     }
 
     public static Policy policy(String path) {
         if ("/api/auth/login".equals(path)) return new Policy(10, Duration.ofMinutes(1));
-        if ("/api/payments/webhook".equals(path)) return new Policy(120, Duration.ofMinutes(1));
+        if ("/api/payments/webhook".equals(path)) return new Policy(1200, Duration.ofMinutes(1));
         if ("/api/support/ask".equals(path)) return new Policy(20, Duration.ofMinutes(1));
         return null;
     }
