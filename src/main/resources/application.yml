@@ -1,0 +1,93 @@
+spring:
+  application:
+    name: tomato-live
+  lifecycle:
+    timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:30s}
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:55432/tomato}
+    username: ${DATABASE_USERNAME:tomato}
+    password: ${DATABASE_PASSWORD:tiger}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:16}
+      minimum-idle: ${DB_POOL_MIN:2}
+      connection-timeout: ${DB_CONNECTION_TIMEOUT_MS:3000}
+      validation-timeout: ${DB_VALIDATION_TIMEOUT_MS:1000}
+      data-source-properties:
+        connectTimeout: ${DB_CONNECT_TIMEOUT_SECONDS:5}
+        socketTimeout: ${DB_SOCKET_TIMEOUT_SECONDS:15}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT_MS:2000}ms
+      timeout: ${REDIS_TIMEOUT_MS:2000}ms
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:55672}
+    username: ${RABBITMQ_USERNAME:tomato}
+    password: ${RABBITMQ_PASSWORD:tomato}
+    connection-timeout: ${RABBIT_CONNECT_TIMEOUT_MS:5000}ms
+    requested-heartbeat: ${RABBIT_HEARTBEAT_SECONDS:30}s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: ${HTTP_MAX_THREADS:100}
+      min-spare: ${HTTP_MIN_THREADS:10}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+springdoc:
+  swagger-ui:
+    path: /docs
+app:
+  tracking:
+    max-streams: ${SSE_MAX_STREAMS:1000}
+    max-stream-seconds: ${SSE_MAX_STREAM_SECONDS:900}
+    threads: ${SSE_THREADS:4}
+  jobs:
+    threads: ${JOB_THREADS:4}
+  retention:
+    enabled: ${RETENTION_ENABLED:false}
+    outbox-days: ${OUTBOX_RETENTION_DAYS:30}
+    location-days: ${LOCATION_RETENTION_DAYS:7}
+    batch-size: ${RETENTION_BATCH_SIZE:500}
+  support:
+    connect-timeout-ms: ${AI_CONNECT_TIMEOUT_MS:2000}
+    read-timeout-ms: ${AI_READ_TIMEOUT_MS:5000}
+  jwt-secret: ${JWT_SECRET:local-development-secret-key-change-me-please-123456789}
+  eval-enabled: ${EVAL_ENABLED:false}
+  webhook-secret: ${PAYMENT_WEBHOOK_SECRET:whsec_aiopen_r2_test}
+  webhook-tolerance-seconds: ${PAYMENT_WEBHOOK_TOLERANCE_SECONDS:300}
+  dispatch:
+    expiry-scan-ms: ${DISPATCH_EXPIRY_SCAN_MS:1000}
+    consumer-threads: ${DISPATCH_CONSUMER_THREADS:2}
+    consumer-max-threads: ${DISPATCH_CONSUMER_MAX_THREADS:4}
+    recovery-page-size: ${DISPATCH_RECOVERY_PAGE_SIZE:100}
+    batching-enabled: ${DISPATCH_BATCHING_ENABLED:false}
+    surge-enabled: ${DISPATCH_SURGE_ENABLED:false}
+    batch-destination-radius-meters: ${DISPATCH_BATCH_DESTINATION_RADIUS_METERS:1000}
+    surge-radius-meters: ${DISPATCH_SURGE_RADIUS_METERS:2000}
+  outbox:
+    poll-ms: ${OUTBOX_POLL_MS:500}
+    batch-size: ${OUTBOX_BATCH_SIZE:5}
+    confirm-timeout-seconds: ${OUTBOX_CONFIRM_TIMEOUT_SECONDS:5}
+  eta:
+    average-speed-kmh: ${ETA_AVERAGE_SPEED_KMH:20}
+    buffer-minutes: ${ETA_BUFFER_MINUTES:5}

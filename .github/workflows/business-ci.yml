@@ -1,0 +1,20 @@
+name: Business regression
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Package with business tests
+        run: >-
+          mvn -B clean package
+          -Dtest=DispatchPolicyTest,DispatchWorkerTest,OutboxPublisherTest,OrderStatusTest,OrderCancellationTest,OrderPricingTest,OrderRequestFingerprintTest,OrderServiceIdempotencyTest,RiderAvailabilityTest,RiderLocationValidationTest,RestaurantProfileValidationTest,SupportServiceTest,OpenAiDelayClassifierTest,SupportProviderRetryTest,EtaServiceTest,TrackingSnapshotTest,StreamCapacityTest,RetentionMaintenanceTest,BoundedRetryTest

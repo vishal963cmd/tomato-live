@@ -1,0 +1,46 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tomato-live:local
+    ports:
+      - "127.0.0.1:${TOMATO_HTTP_PORT:-8081}:8080"
+    environment:
+      PORT: "8080"
+      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-prod}"
+      DB_POOL_MAX: "${DB_POOL_MAX:-16}"
+      DB_POOL_MIN: "${DB_POOL_MIN:-2}"
+      SSE_MAX_STREAMS: "${SSE_MAX_STREAMS:-1000}"
+      SSE_THREADS: "${SSE_THREADS:-4}"
+      JOB_THREADS: "${JOB_THREADS:-4}"
+      RETENTION_ENABLED: "${RETENTION_ENABLED:-false}"
+      SHUTDOWN_TIMEOUT: "${SHUTDOWN_TIMEOUT:-30s}"
+      DATABASE_URL: "${COMPOSE_DATABASE_URL:?Set COMPOSE_DATABASE_URL for the application container}"
+      DATABASE_USERNAME: "${DATABASE_USERNAME:?Set DATABASE_USERNAME for the application container}"
+      DATABASE_PASSWORD: "${DATABASE_PASSWORD:?Set DATABASE_PASSWORD before starting Compose}"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: "${RABBITMQ_USERNAME:?Set RABBITMQ_USERNAME for the application container}"
+      RABBITMQ_PASSWORD: "${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD before starting Compose}"
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET before starting Compose}"
+      PAYMENT_WEBHOOK_SECRET: "${PAYMENT_WEBHOOK_SECRET:?Set PAYMENT_WEBHOOK_SECRET before starting Compose}"
+      EVAL_ENABLED: "${EVAL_ENABLED:-false}"
+      DISPATCH_BATCHING_ENABLED: "${DISPATCH_BATCHING_ENABLED:-false}"
+      DISPATCH_SURGE_ENABLED: "${DISPATCH_SURGE_ENABLED:-false}"
+      DISPATCH_BATCH_DESTINATION_RADIUS_METERS: "${DISPATCH_BATCH_DESTINATION_RADIUS_METERS:-1000}"
+      DISPATCH_SURGE_RADIUS_METERS: "${DISPATCH_SURGE_RADIUS_METERS:-2000}"
+      AI_API_URL: "${AI_API_URL:-}"
+      AI_API_KEY: "${AI_API_KEY:-}"
+      AI_MODEL: "${AI_MODEL:-gpt-4o-mini}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_grace_period: 40s

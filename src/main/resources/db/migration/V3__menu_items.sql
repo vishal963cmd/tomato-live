@@ -1,0 +1,1 @@
+CREATE TABLE menu_items (id UUID PRIMARY KEY, restaurant_id UUID NOT NULL REFERENCES restaurants(id), name VARCHAR(200) NOT NULL, price NUMERIC(12,2) NOT NULL CHECK(price >= 0), active BOOLEAN NOT NULL DEFAULT true, UNIQUE(restaurant_id,name));

@@ -1,0 +1,16 @@
+package com.tomato.live.security;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.tomato.live.security.ratelimit.RedisRateLimiter;
+
+import org.junit.jupiter.api.Test;
+
+class RateLimitPolicyTest {
+    @Test
+    void protectsSensitiveRoutesAndLeavesRiderPingsUnthrottled() {
+        assertEquals(10, RedisRateLimiter.policy("/api/auth/login").limit());
+        assertEquals(120, RedisRateLimiter.policy("/api/payments/webhook").limit());
+        assertNull(RedisRateLimiter.policy("/api/riders/id/location"));
+    }
+}

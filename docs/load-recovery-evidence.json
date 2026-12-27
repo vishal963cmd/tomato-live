@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-24",
+  "scope": "Disposable preflight only, before load",
+  "docker": {"version": "29.6.2", "os": "linux", "cpus": 12, "memoryBytes": 8162914304},
+  "readiness": {"postgres": true, "redis": true, "rabbitmq": true, "healthHttp": 200, "docsHttp": 200, "openapiHttp": 200},
+  "postgres": {"connections": 11, "waitingLocks": 0, "commits": 133, "rollbacks": 0, "deadlocks": 0},
+  "redis": {"usedMemoryBytes": 1088440, "instantaneousOpsPerSecond": 0},
+  "rabbitQueues": [
+    {"name": "tomato.dispatch", "ready": 0, "unacknowledged": 0, "consumers": 1},
+    {"name": "tomato.dispatch.retry", "ready": 0, "unacknowledged": 0, "consumers": 0},
+    {"name": "tomato.dispatch.dead", "ready": 0, "unacknowledged": 0, "consumers": 0}
+  ],
+  "containerSample": {
+    "application": {"cpuPercent": 1.68, "memoryMiB": 432.3},
+    "postgres": {"cpuPercent": 0.30, "memoryMiB": 156.9},
+    "redis": {"cpuPercent": 0.65, "memoryMiB": 4.246},
+    "rabbitmq": {"cpuPercent": 0.29, "memoryMiB": 100.7}
+  },
+  "jvmProcess": {"threads": 65, "cumulativeGcSeconds": 0.285, "youngGcCount": 38, "fullGcCount": 0},
+  "actuatorJvmMetrics": "unavailable, HTTPError",
+  "workflow": {"registrationHttp": 201, "loginHttp": 503, "exitCode": 1, "loadScenariosStarted": false}
+}
