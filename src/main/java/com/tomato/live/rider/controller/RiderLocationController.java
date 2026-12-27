@@ -27,6 +27,16 @@ public class RiderLocationController {
             @DecimalMin("0") @DecimalMax("160") double speed,
             @NotNull Instant timestamp) {}
 
+    @GetMapping
+    public RiderLocationService.CurrentLocation current(
+            @PathVariable UUID id, Authentication auth) {
+        UUID principal = UUID.fromString(auth.getName());
+        if (!principal.equals(id))
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Rider ownership required");
+        return locations.current(id);
+    }
+
     @PostMapping
     public Result update(
             @PathVariable UUID id, @Valid @RequestBody LocationRequest r, Authentication auth) {

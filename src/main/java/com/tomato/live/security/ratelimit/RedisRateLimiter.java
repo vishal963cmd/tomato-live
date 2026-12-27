@@ -59,7 +59,8 @@ public class RedisRateLimiter {
 
     public static Policy policy(String path) {
         if ("/api/auth/login".equals(path)) return new Policy(10, Duration.ofMinutes(1));
-        if ("/api/payments/webhook".equals(path)) return new Policy(1200, Duration.ofMinutes(1));
+        if ("/api/payments/webhook".equals(path) || "/api/payments/phonepe/callback".equals(path))
+            return new Policy(1200, Duration.ofMinutes(1));
         if ("/api/support/ask".equals(path)) return new Policy(20, Duration.ofMinutes(1));
         return null;
     }

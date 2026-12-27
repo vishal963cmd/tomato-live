@@ -101,4 +101,28 @@ public class RiderLocationService {
     public boolean isOnline(Instant lastSeen, Instant now) {
         return lastSeen != null && lastSeen.isAfter(now.minusSeconds(60));
     }
+
+    public record CurrentLocation(Double lat, Double lng, Instant lastSeenAt, boolean online) {}
+
+    public CurrentLocation current(UUID rider) {
+        Instant now = Instant.now();
+        return jdbc.query(
+                        """
+                        select last_seen_at, ST_Y(location::geometry), ST_X(location::geometry)
+                        from riders where id=?
+                        """,
+                        (rs, n) -> {
+                            Timestamp ts = rs.getTimestamp(1);
+                            Instant seen = ts == null ? null : ts.toInstant();
+                            return new CurrentLocation(
+                                    rs.getObject(2, Double.class),
+                                    rs.getObject(3, Double.class),
+                                    seen,
+                                    isOnline(seen, now));
+                        },
+                        rider)
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Rider not found"));
+    }
 }

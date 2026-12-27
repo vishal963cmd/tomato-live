@@ -11,6 +11,7 @@ class RateLimitPolicyTest {
     void protectsSensitiveRoutesAndLeavesRiderPingsUnthrottled() {
         assertEquals(10, RedisRateLimiter.policy("/api/auth/login").limit());
         assertEquals(1200, RedisRateLimiter.policy("/api/payments/webhook").limit());
+        assertEquals(1200, RedisRateLimiter.policy("/api/payments/phonepe/callback").limit());
         assertNull(RedisRateLimiter.policy("/api/riders/id/location"));
     }
 }

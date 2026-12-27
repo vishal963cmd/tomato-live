@@ -18,11 +18,15 @@ public class PhonePeConfiguration {
             @Value("${app.phonepe.client-version:1}") Integer clientVersion,
             @Value("${app.phonepe.environment:SANDBOX}") String environment) {
 
-        if (clientId.isBlank() || clientSecret.isBlank()) {
+        if (clientId == null || clientId.isBlank() || clientSecret == null || clientSecret.isBlank()) {
             throw new IllegalStateException("PhonePe credentials are missing");
         }
+        if (clientVersion == null || clientVersion < 1) {
+            throw new IllegalStateException("PhonePe client version must be positive");
+        }
 
-        Env env = Env.valueOf(environment.toUpperCase());
+        String normalized = environment == null ? "SANDBOX" : environment.trim().toUpperCase();
+        Env env = "PROD".equals(normalized) ? Env.PRODUCTION : Env.valueOf(normalized);
 
         return StandardCheckoutClient.getInstance(
                 clientId,

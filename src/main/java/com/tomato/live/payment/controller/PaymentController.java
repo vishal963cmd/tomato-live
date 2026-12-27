@@ -4,6 +4,7 @@ import com.tomato.live.order.entity.OrderEntity;
 import com.tomato.live.order.service.OrderService;
 import com.tomato.live.order.state.OrderStatus;
 import com.tomato.live.payment.service.PaymentGateway;
+import com.tomato.live.payment.service.PaymentReconciler;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,16 +27,19 @@ public class PaymentController {
     private final OrderService orders;
     private final JdbcTemplate jdbc;
     private final ObjectProvider<PaymentGateway> gateway;
+    private final ObjectProvider<PaymentReconciler> reconciler;
     private final String defaultCurrency;
 
     public PaymentController(
             OrderService orders,
             JdbcTemplate jdbc,
             ObjectProvider<PaymentGateway> gateway,
+            ObjectProvider<PaymentReconciler> reconciler,
             @Value("${app.payment.currency:INR}") String defaultCurrency) {
         this.orders = orders;
         this.jdbc = jdbc;
         this.gateway = gateway;
+        this.reconciler = reconciler;
         this.defaultCurrency = defaultCurrency;
     }
 
@@ -84,5 +88,19 @@ public class PaymentController {
                     HttpStatus.SERVICE_UNAVAILABLE, "External payment gateway is not configured");
         }
         return configured.initiate(order.getId(), order.getTotal(), defaultCurrency);
+    }
+
+    public record SyncResult(String orderId, String status) {}
+
+    @PostMapping("/sync")
+    public SyncResult sync(@PathVariable UUID id, Authentication authentication) {
+        UUID customer = UUID.fromString(authentication.getName());
+        orders.findOwned(id, customer);
+        PaymentReconciler configured = reconciler.getIfAvailable();
+        if (configured == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE, "External payment gateway is not configured");
+        }
+        return new SyncResult(id.toString(), configured.reconcile(id));
     }
 }

@@ -7,7 +7,9 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
+import java.math.BigDecimal;
 import java.sql.DriverManager;
 import java.util.UUID;
 
@@ -60,6 +62,53 @@ class RestaurantProfilePostgresIntegrationTest {
             assertEquals(located.lat(), renamed.lat());
             assertEquals(located.lng(), renamed.lng());
             assertFalse(renamed.available());
+
+            UUID customer = UUID.randomUUID();
+            UUID otherRestaurant = UUID.randomUUID();
+            jdbc.update(
+                    "insert into users(id,email,password_hash,role) values(?,?,?,'CUSTOMER')",
+                    customer,
+                    customer + "@test.invalid",
+                    "fixture");
+            jdbc.update("insert into customers(id) values(?)", customer);
+            jdbc.update(
+                    "insert into users(id,email,password_hash,role) values(?,?,?,'RESTAURANT')",
+                    otherRestaurant,
+                    otherRestaurant + "@test.invalid",
+                    "fixture");
+            jdbc.update("insert into restaurants(id,name) values(?,'Other')", otherRestaurant);
+
+            UUID paidOrder = UUID.randomUUID();
+            UUID unpaidOrder = UUID.randomUUID();
+            UUID foreignOrder = UUID.randomUUID();
+            jdbc.update(
+                    "insert into orders(id,customer_id,restaurant_id,status,total)"
+                        + " values(?,?,?,'PLACED',?)",
+                    paidOrder,
+                    customer,
+                    id,
+                    new BigDecimal("19.50"));
+            jdbc.update(
+                    "insert into orders(id,customer_id,restaurant_id,status,total)"
+                        + " values(?,?,?,'PENDING_PAYMENT',?)",
+                    unpaidOrder,
+                    customer,
+                    id,
+                    new BigDecimal("9.50"));
+            jdbc.update(
+                    "insert into orders(id,customer_id,restaurant_id,status,total)"
+                        + " values(?,?,?,'PLACED',?)",
+                    foreignOrder,
+                    customer,
+                    otherRestaurant,
+                    new BigDecimal("29.50"));
+
+            var ownOrders =
+                    controller.orders(
+                            new UsernamePasswordAuthenticationToken(id.toString(), null));
+            assertEquals(1, ownOrders.size());
+            assertEquals(paidOrder.toString(), ownOrders.getFirst().id());
+            assertEquals("PLACED", ownOrders.getFirst().status());
         } finally {
             try (var connection = DriverManager.getConnection(url, user, password);
                     var statement = connection.createStatement()) {

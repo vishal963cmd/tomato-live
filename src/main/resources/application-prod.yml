@@ -21,7 +21,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       show-details: never
@@ -29,6 +29,17 @@ app:
   jwt-secret: ${JWT_SECRET}
   webhook-secret: ${PAYMENT_WEBHOOK_SECRET}
   eval-enabled: ${EVAL_ENABLED:false}
+  payment:
+    currency: ${PAYMENT_CURRENCY:INR}
+  phonepe:
+    enabled: ${PHONEPE_ENABLED:false}
+    client-id: ${PHONEPE_CLIENT_ID:}
+    client-secret: ${PHONEPE_CLIENT_SECRET:}
+    client-version: ${PHONEPE_CLIENT_VERSION:1}
+    environment: ${PHONEPE_ENVIRONMENT:SANDBOX}
+    redirect-url: ${PHONEPE_REDIRECT_URL:}
+    callback-username: ${PHONEPE_CALLBACK_USERNAME:}
+    callback-password: ${PHONEPE_CALLBACK_PASSWORD:}
 
 server:
   shutdown: graceful

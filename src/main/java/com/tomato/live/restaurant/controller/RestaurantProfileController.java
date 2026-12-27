@@ -12,6 +12,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -24,6 +26,9 @@ public class RestaurantProfileController {
     }
 
     public record Profile(String id, String name, Double lat, Double lng, boolean available) {}
+
+    public record RestaurantOrderView(
+            String id, String status, BigDecimal total, String updatedAt) {}
 
     public record Update(
             @NotBlank @Size(max = 200) String name,
@@ -45,6 +50,26 @@ public class RestaurantProfileController {
     public Profile update(@Valid @RequestBody Update update, Authentication authentication) {
         UUID id = UUID.fromString(authentication.getName());
         return updateProfile(id, update);
+    }
+
+    @GetMapping("/me/orders")
+    public List<RestaurantOrderView> orders(Authentication authentication) {
+        UUID id = UUID.fromString(authentication.getName());
+        return jdbc.query(
+                """
+                select id, status, total, updated_at
+                from orders
+                where restaurant_id=? and status <> 'PENDING_PAYMENT'
+                order by created_at desc
+                limit 200
+                """,
+                (rs, n) ->
+                        new RestaurantOrderView(
+                                rs.getString("id"),
+                                rs.getString("status"),
+                                rs.getBigDecimal("total"),
+                                rs.getTimestamp("updated_at").toInstant().toString()),
+                id);
     }
 
     Profile updateProfile(UUID id, Update update) {

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.phonepe.sdk.pg.common.models.response.CallbackData;
@@ -40,7 +41,7 @@ class PhonePeGatewayTest {
 
         ArgumentCaptor<StandardCheckoutPayRequest> captor =
                 ArgumentCaptor.forClass(StandardCheckoutPayRequest.class);
-        org.mockito.Mockito.verify(client).pay(captor.capture());
+        verify(client).pay(captor.capture());
 
         assertEquals("PHONEPE", result.provider());
         assertEquals(orderId.toString(), result.reference());
@@ -95,7 +96,7 @@ class PhonePeGatewayTest {
                                 .merchantOrderId(orderId.toString())
                                 .orderId("OMO123")
                                 .state("COMPLETED")
-                                .amount(100L) // ₹1.00 != ₹149.50
+                                .amount(100L)
                                 .build());
 
         JdbcTemplate jdbc =

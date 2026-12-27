@@ -4,6 +4,7 @@ import com.phonepe.sdk.pg.common.models.response.CallbackData;
 import com.phonepe.sdk.pg.common.models.response.CallbackResponse;
 import com.phonepe.sdk.pg.common.models.response.OrderStatusResponse;
 import com.phonepe.sdk.pg.payments.v2.StandardCheckoutClient;
+import com.tomato.live.payment.service.PaymentReconciler;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -13,18 +14,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 @Service
 @ConditionalOnProperty(prefix = "app.phonepe", name = "enabled", havingValue = "true")
-public class PhonePeCallbackService {
+public class PhonePeCallbackService implements PaymentReconciler {
 
     private final StandardCheckoutClient client;
     private final JdbcTemplate jdbc;
+    private final TransactionTemplate transactions;
     private final Counter processed;
     private final Counter duplicate;
     private final Counter failed;
@@ -32,22 +36,46 @@ public class PhonePeCallbackService {
     public PhonePeCallbackService(
             StandardCheckoutClient client,
             JdbcTemplate jdbc) {
-        this(client, jdbc, new SimpleMeterRegistry());
+        this(client, jdbc, new SimpleMeterRegistry(), (TransactionTemplate) null);
+    }
+
+    public PhonePeCallbackService(
+            StandardCheckoutClient client,
+            JdbcTemplate jdbc,
+            PlatformTransactionManager transactionManager) {
+        this(
+                client,
+                jdbc,
+                new SimpleMeterRegistry(),
+                transactionManager == null ? null : new TransactionTemplate(transactionManager));
     }
 
     @Autowired
     public PhonePeCallbackService(
             StandardCheckoutClient client,
             JdbcTemplate jdbc,
-            MeterRegistry metrics) {
+            MeterRegistry metrics,
+            PlatformTransactionManager transactionManager) {
+        this(
+                client,
+                jdbc,
+                metrics,
+                transactionManager == null ? null : new TransactionTemplate(transactionManager));
+    }
+
+    private PhonePeCallbackService(
+            StandardCheckoutClient client,
+            JdbcTemplate jdbc,
+            MeterRegistry metrics,
+            TransactionTemplate transactions) {
         this.client = client;
         this.jdbc = jdbc;
+        this.transactions = transactions;
         this.processed = metrics.counter("tomato.payments.processed");
         this.duplicate = metrics.counter("tomato.payments.duplicate");
         this.failed = metrics.counter("tomato.payments.failed");
     }
 
-    @Transactional
     public String process(CallbackResponse callback) {
         CallbackData payload = callback == null ? null : callback.getPayload();
         String merchantOrderId =
@@ -69,15 +97,28 @@ public class PhonePeCallbackService {
         }
 
         // Never trust the browser redirect as proof of payment.
-        OrderStatusResponse statusResponse =
-                client.getOrderStatus(merchantOrderId);
+        return reconcile(orderId);
+    }
 
+    @Override
+    public String reconcile(UUID orderId) {
+        String merchantOrderId = orderId.toString();
+        // External HTTP status check runs outside any database transaction or row lock.
+        OrderStatusResponse statusResponse = client.getOrderStatus(merchantOrderId);
         String state = statusResponse == null ? null : statusResponse.getState();
 
         if (!"COMPLETED".equalsIgnoreCase(state)
                 && !"FAILED".equalsIgnoreCase(state)) {
             return "PENDING";
         }
+
+        return inTransaction(() -> applyPaymentOutcome(orderId, merchantOrderId, statusResponse));
+    }
+
+    private String applyPaymentOutcome(
+            UUID orderId, String merchantOrderId, OrderStatusResponse statusResponse) {
+        String state = statusResponse.getState();
+        boolean completed = "COMPLETED".equalsIgnoreCase(state);
 
         var order = jdbc.query(
                 """
@@ -101,7 +142,7 @@ public class PhonePeCallbackService {
             throw new IllegalArgumentException("Order not found");
         }
 
-        String eventId = "PHONEPE:" + merchantOrderId + ":" + state;
+        String eventId = "PHONEPE:" + merchantOrderId + ":" + state.toUpperCase();
 
         Integer existing = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM webhook_events WHERE event_id = ?",
@@ -132,8 +173,8 @@ public class PhonePeCallbackService {
         }
 
         UUID paymentId = order.paymentId() == null ? UUID.randomUUID() : order.paymentId();
-        String paymentStatus =
-                "COMPLETED".equalsIgnoreCase(state) ? "SUCCEEDED" : "FAILED";
+        String paymentStatus = completed ? "SUCCEEDED" : "FAILED";
+        String eventType = completed ? "payment.succeeded" : "payment.failed";
         String gatewayRef =
                 statusResponse.getOrderId() != null && !statusResponse.getOrderId().isBlank()
                         ? statusResponse.getOrderId()
@@ -179,13 +220,13 @@ public class PhonePeCallbackService {
                 """,
                 eventId,
                 paymentId,
-                "PHONEPE_" + state,
+                eventType,
                 order.total(),
                 gatewayRef,
-                "FAILED".equalsIgnoreCase(state) ? "PHONEPE_PAYMENT_FAILED" : null
+                completed ? null : "PHONEPE_PAYMENT_FAILED"
         );
 
-        if ("COMPLETED".equalsIgnoreCase(state)) {
+        if (completed) {
             int changed = jdbc.update(
                     """
                     UPDATE orders
@@ -216,6 +257,13 @@ public class PhonePeCallbackService {
         }
 
         return paymentStatus;
+    }
+
+    private <T> T inTransaction(Supplier<T> work) {
+        if (transactions == null) {
+            return work.get();
+        }
+        return transactions.execute(status -> work.get());
     }
 
     private record OrderData(

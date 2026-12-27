@@ -74,6 +74,7 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers(
                                 "/actuator/metrics/**",
+                                "/actuator/prometheus",
                                 "/api/eval/**",
                                 "/api/admin/**")
                         .hasRole("ADMIN")
